@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Running Man Escape</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #222;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    canvas {
+      background: url('https://i.ibb.co/3dVYH8Q/background.png');
+      background-repeat: repeat-x;
+      display: block;
+      border: 2px solid #000;
+      touch-action: none; /* Prevents double-tap zoom */
+    }
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      font-family: Arial, sans-serif;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">Tap screen / Press SPACE to Jump. Press R to Restart after Game Over.</div>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let gameOver = false;
+    let score = 0;
+    let backgroundX = 0;
+
+    // Player class
+    class Player {
+      constructor() {
+        this.x = 100;
+        this.y = 300;
+        this.width = 40;
+        this.height = 60;
+        this.dy = 0;
+        this.gravity = 0.6;
+        this.jumpPower = -12;
+        this.grounded = false;
+      }
+      draw() {
+        ctx.fillStyle = "#4CAF50";
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+      }
+      update() {
+        this.dy += this.gravity;
+        this.y += this.dy;
+
+        if (this.y + this.height >= canvas.height - 20) {
+          this.y = canvas.height - this.height - 20;
+          this.dy = 0;
+          this.grounded = true;
+        } else {
+          this.grounded = false;
+        }
+        this.draw();
+      }
+      jump() {
+        if (this.grounded) {
+          this.dy = this.jumpPower;
+        }
+      }
+    }
+
+    // Monster class
+    class Monster {
+      constructor() {
+        this.x = 20;
+        this.y = 320;
+        this.width = 50;
+        this.height = 60;
+        this.speed = 0.5;
+      }
+      draw() {
+        ctx.fillStyle = "#FF0000";
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+      }
+      update() {
+        if (this.x + this.width < player.x) {
+          this.x += this.speed;
+        }
+        this.draw();
+      }
+    }
+
+    // Obstacle class
+    class Obstacle {
+      constructor() {
+        this.width = 30 + Math.random() * 20;
+        this.height = 30 + Math.random() * 20;
+        this.x = canvas.width;
+        this.y = canvas.height - this.height - 20;
+        this.speed = 5;
+      }
+      draw() {
+        ctx.fillStyle = "#8B4513";
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+      }
+      update() {
+        this.x -= this.speed;
+        this.draw();
+      }
+    }
+
+    const player = new Player();
+    const monster = new Monster();
+    let obstacles = [];
+    let obstacleTimer = 0;
+
+    // Input handling
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") player.jump();
+      if (gameOver && e.code === "KeyR") restartGame();
+    });
+
+    // Mobile tap support
+    canvas.addEventListener("touchstart", () => {
+      if (!gameOver) player.jump();
+      else restartGame();
+    });
+
+    // Restart
+    function restartGame() {
+      score = 0;
+      monster.x = 20;
+      monster.speed = 0.5;
+      obstacles = [];
+      gameOver = false;
+      animate();
+    }
+
+    // Main loop
+    function animate() {
+      if (gameOver) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Background scrolling
+      backgroundX -= 2;
+      canvas.style.backgroundPosition = `${backgroundX}px 0`;
+
+      player.update();
+      monster.update();
+
+      // Obstacles
+      obstacleTimer++;
+      if (obstacleTimer > 100) {
+        obstacles.push(new Obstacle());
+        obstacleTimer = 0;
+      }
+
+      obstacles.forEach((obstacle, index) => {
+        obstacle.update();
+
+        // Collision with player
+        if (
+          player.x < obstacle.x + obstacle.width &&
+          player.x + player.width > obstacle.x &&
+          player.y < obstacle.y + obstacle.height &&
+          player.y + player.height > obstacle.y
+        ) {
+          gameOver = true;
+        }
+
+        // Remove passed obstacles
+        if (obstacle.x + obstacle.width < 0) {
+          obstacles.splice(index, 1);
+          score++;
+          monster.speed += 0.05; // monster speeds up as score increases
+        }
+      });
+
+      // Collision with monster
+      if (
+        player.x < monster.x + monster.width &&
+        player.x + player.width > monster.x &&
+        player.y < monster.y + monster.height &&
+        player.y + player.height > monster.y
+      ) {
+        gameOver = true;
+      }
+
+      // Score display
+      ctx.fillStyle = "white";
+      ctx.font = "20px Arial";
+      ctx.fillText("Score: " + score, 20, 30);
+
+      // Game over
+      if (gameOver) {
+        ctx.fillStyle = "yellow";
+        ctx.font = "40px Arial";
+        ctx.fillText("GAME OVER", canvas.width / 2 - 120, canvas.height / 2);
+        ctx.font = "20px Arial";
+        ctx.fillText("Press R or Tap to Restart", canvas.width / 2 - 120, canvas.height / 2 + 40);
+        return;
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
